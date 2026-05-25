@@ -1,7 +1,7 @@
 import type * as Playwright from 'playwright'
 import webdriver from 'next-webdriver'
 import { createRouterAct } from 'router-act'
-import { findPort, nextBuild } from 'next-test-utils'
+import { findPort, nextBuild, retry } from 'next-test-utils'
 import { isNextStart } from 'e2e-utils'
 import { server } from './server.mjs'
 
@@ -162,5 +162,83 @@ describe('segment cache (output: "export")', () => {
         includes: 'Demonstrates that per-segment prefetching works',
       }
     )
+  })
+
+  it('updates the URL when replacing an absolute same-page search param URL on a static export page', async () => {
+    const browser = await webdriver(port, '/foo?bar=aaa')
+
+    await retry(async () => {
+      expect(
+        await browser.eval(
+          () => window.location.pathname + window.location.search
+        )
+      ).toBe('/foo?bar=aaa')
+      expect(
+        await browser.eval(() =>
+          document.getElementById('foo-bar')?.getAttribute('data-bar')
+        )
+      ).toBe('aaa')
+    })
+
+    await browser.elementById('replace-bar-bbb').click()
+
+    await retry(async () => {
+      expect(
+        await browser.eval(
+          () => window.location.pathname + window.location.search
+        )
+      ).toBe('/foo?bar=bbb')
+      expect(
+        await browser.eval(() =>
+          document.getElementById('foo-bar')?.getAttribute('data-bar')
+        )
+      ).toBe('bbb')
+    })
+  })
+
+  it('does not restore stale query params when replacing to a previously loaded static page', async () => {
+    const browser = await webdriver(port, '/page-a?foo=bar&test=true')
+
+    await retry(async () => {
+      expect(
+        await browser.eval(
+          () => window.location.pathname + window.location.search
+        )
+      ).toBe('/page-a?foo=bar&test=true')
+      expect(
+        await browser.eval(() =>
+          document
+            .getElementById('page-a-search-params')
+            ?.getAttribute('data-search-params')
+        )
+      ).toBe('foo=bar&test=true')
+    })
+
+    await browser.elementById('router-push-page-b').click()
+
+    await retry(async () => {
+      expect(
+        await browser.eval(
+          () => window.location.pathname + window.location.search
+        )
+      ).toBe('/page-b')
+    })
+
+    await browser.elementById('router-replace-page-a').click()
+
+    await retry(async () => {
+      expect(
+        await browser.eval(
+          () => window.location.pathname + window.location.search
+        )
+      ).toBe('/page-a')
+      expect(
+        await browser.eval(() =>
+          document
+            .getElementById('page-a-search-params')
+            ?.getAttribute('data-search-params')
+        )
+      ).toBe('')
+    })
   })
 })

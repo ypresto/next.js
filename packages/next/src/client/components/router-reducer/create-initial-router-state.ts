@@ -70,6 +70,22 @@ export function createInitialRouterState({
         createHrefFromUrl(location)
       : initialCanonicalUrl
 
+  // Route cache entries are keyed by the rendered search from metadataVaryPath,
+  // not by the browser's visible search. For a statically prerendered page
+  // loaded at /page?query=value, the App Router state must keep the visible
+  // canonical URL for history and useSearchParams, but the reusable route
+  // cache entry must stay in the same search context as the rendered tree.
+  const routeCacheCanonicalUrl = location
+    ? createHrefFromUrl(
+        {
+          pathname: location.pathname,
+          search: initialRenderedSearch,
+          hash: '',
+        },
+        false
+      )
+    : initialCanonicalUrl
+
   // Convert the initial FlightRouterState into the RouteTree type.
   // NOTE: The metadataVaryPath isn't used for anything currently because the
   // head is embedded into the CacheNode tree, but eventually we'll lift it out
@@ -111,7 +127,7 @@ export function createInitialRouterState({
       initialRouteTree,
       metadataVaryPath,
       initialCouldBeIntercepted,
-      canonicalUrl,
+      routeCacheCanonicalUrl,
       initialSupportsPerSegmentPrefetching,
       false // hasDynamicRewrite
     )
