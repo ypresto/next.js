@@ -69,6 +69,22 @@ export function createInitialRouterState({
       ? // window.location does not have the same type as URL but has all the fields createHrefFromUrl needs.
         createHrefFromUrl(location)
       : initialCanonicalUrl
+  const routeCacheCanonicalUrl =
+    location !== null
+      ? // Use the search params that were used to render the initial RSC
+        // payload when seeding the route cache. The browser URL may include
+        // search params that were not part of a static prerender. If those
+        // params are stored on a searchless cache entry, fallback navigations
+        // can mistake them for a redirect-derived canonical search.
+        createHrefFromUrl(
+          {
+            pathname: location.pathname,
+            search: initialRenderedSearch,
+            hash: '',
+          },
+          false
+        )
+      : initialCanonicalUrl
 
   // Convert the initial FlightRouterState into the RouteTree type.
   // NOTE: The metadataVaryPath isn't used for anything currently because the
@@ -111,7 +127,7 @@ export function createInitialRouterState({
       initialRouteTree,
       metadataVaryPath,
       initialCouldBeIntercepted,
-      canonicalUrl,
+      routeCacheCanonicalUrl,
       initialSupportsPerSegmentPrefetching,
       false // hasDynamicRewrite
     )
